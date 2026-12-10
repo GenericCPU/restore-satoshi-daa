@@ -20,7 +20,7 @@
 | `TIMEWARP_GRACE_PERIOD` | `7,200` | 2 hours in seconds (matches `MAX_FUTURE_BLOCK_TIME`) |
 | `POW_LIMIT` | `0x00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | Compact `0x1d00ffff` |
 
-TestNet activation height SHOULD be set to an exact `2,016`-block boundary ahead of the February 15, 2027 MainNet release (giving ~14 months of rollout lead time before MainNet activation) so `bitcoin-sv`, Teranode, pools, and SPV libraries exercise the transition block, multiple retarget boundaries, and timewarp rejection end-to-end. Non-MainNet special chain parameters (`fPowNoRetargeting` on RegTest and min-difficulty fallback flags on TestNet) retain their existing behavior unless explicitly testing activation.
+TestNet activation height SHOULD be set to an exact `2,016`-block boundary well ahead of MainNet activation so `bitcoin-sv`, Teranode, pools, and SPV libraries exercise the transition block, multiple retarget boundaries, and timewarp rejection end-to-end. Non-MainNet special chain parameters (`fPowNoRetargeting` on RegTest and min-difficulty fallback flags on TestNet) retain their existing behavior unless explicitly testing activation.
 
 ---
 
@@ -156,14 +156,10 @@ To keep Apokatastasis minimal, auditable, and easy to agree on, unrelated legacy
 | **Teranode** (`bsv-blockchain/teranode`) | `services/blockchain/Difficulty.go`, header validation, `services/blockassembly` | Gate `DifficultyAdjustmentWindow = 144` to `< 1,050,336`, add Regime B & C calculation, boundary timestamp check, and regression tests mirroring `Difficulty_mainnet_test.go` |
 | **SPV / BRC-100 SDKs** | `bsv-blockchain/go-sdk`, `ts-stack`, `go-wallet-toolbox`, `bsv-desktop`, `1sat-stack` | Update header-chain `nBits` and epoch-boundary timestamp validators to switch at `1,050,336` |
 | **Mining Pools & Stratum** | TAAL, GorillaPool, SA100, CUVVE, QDLink, Mining-Dutch, Kryptex, Molepool, Hash-Hut | Upgrade node backends and verify `getblocktemplate` / block assembly across TestNet activation |
-| **Explorers & Exchanges** | WhatsOnChain, exchanges, custodians | Upgrade full nodes during the 2027–early 2028 rollout window (ahead of MainNet activation); update difficulty-retarget displays |
+| **Explorers & Exchanges** | WhatsOnChain, exchanges, custodians | Upgrade full nodes ahead of block `1,050,336` (~April 2028); update difficulty-retarget displays |
 
 ---
 
-## 6. Release & Activation Schedule (2027–2028)
+## 6. Activation Target
 
-- **By January 31, 2027 (Spec & Code Freeze):** Public review concluded and `SPECIFICATION.md` finalized across BSVA, Bitcoin SV Node, Teranode, and active miners; reference implementations merged in `bitcoin-sv`, `bsv-blockchain/teranode`, and core SPV/BRC-100 SDKs with the TestNet activation height locked.
-- **Early February 2027 (TestNet Validation):** TestNet activation and multi-epoch stress tests (including simulated pre-activation burst tests against Regime B and timewarp boundary rejection tests).
-- **By February 15, 2027 (Final MainNet Release):** Final production MainNet binaries and SDK releases shipped, opening a ~14-month upgrade window.
-- **February 2027 – early 2028 (~14-Month Rollout):** Production releases rolled out across all mining pools, exchanges, custodians, wallets, explorers, and SPV SDKs.
-- **~April 2028 (Block `1,050,336`):** **Apokatastasis** MainNet activation—the last scheduled consensus change.
+**Apokatastasis** targets MainNet activation at **block `1,050,336` (~April 2028)**—the last scheduled consensus change. Public review, TestNet validation (including simulated pre-activation burst tests against Regime B and timewarp boundary rejection tests), and production rollout are left to each node, pool, and SDK team's own release schedule ahead of activation.

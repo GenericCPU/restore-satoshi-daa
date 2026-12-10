@@ -19,7 +19,7 @@
 
 With **Genesis (February 2020, block `620,538`)** and **Chronicle (April 7, 2026, block `943,816`)** now active on mainnet, Bitcoin SV has restored the original Bitcoin script and transaction protocol—retaining only mandatory `SIGHASH_FORKID` replay protection and narrow safety/compatibility rules like BIP 34/66 and `version == 1` malleability guards. One major proof-of-work and block-header divergence is still left: the **144-block rolling Difficulty Adjustment Algorithm (`CW-144` / EDAA)** inherited from Bitcoin Cash in November 2017.
 
-This letter proposes **Apokatastasis**—one final, scheduled consensus upgrade with spec and reference code finalized by **January 31, 2027**, final MainNet binaries shipped by **February 15, 2027** (~14-month rollout), and MainNet activation at **block `1,050,336` (~April 2028)**—to permanently restore **the original 2,016-block DAA specification** while the network is still small enough to update block-header validation cleanly.
+This letter proposes **Apokatastasis**—one final, scheduled consensus upgrade targeting MainNet activation at **block `1,050,336` (~April 2028)**—to permanently restore **the original 2,016-block DAA specification** while the network is still small enough to update block-header validation cleanly.
 
 ---
 
@@ -100,7 +100,7 @@ Nothing about setting a block height makes transition risk vanish by itself:
 If you mine, maintain node software or SPV libraries, run an exchange, or build a business on BSV, here is the ask:
 
 1. **Review and challenge** [`SPECIFICATION.md`](./SPECIFICATION.md) and [`ANALYSIS.md`](./ANALYSIS.md)—especially the `1,050,336` activation height, the anti-ambush transition formula, and the epoch-boundary timewarp guard.
-2. **Ship one final consensus release on a staged early-2027 schedule:** finalize the spec and merge reference code by **January 31, 2027**, validate on TestNet, and publish final MainNet binaries across `bitcoin-sv` (`src/pow.cpp`), `bsv-blockchain/teranode` (`services/blockchain/Difficulty.go`), BRC-62/BRC-100 SDKs, and mining pool stratum stacks by **February 15, 2027** (~14-month rollout before activation).
+2. **Ship one final consensus release ahead of block `1,050,336` (~April 2028):** finalize the spec, validate on TestNet, and ship MainNet support across `bitcoin-sv` (`src/pow.cpp`), `bsv-blockchain/teranode` (`services/blockchain/Difficulty.go`), BRC-62/BRC-100 SDKs, and mining pool stratum stacks before activation.
 3. **Finish the job once and for all:** **Genesis (2020) → Chronicle (2026) → Apokatastasis (`1,050,336`, ~April 2028)**—and never change consensus again.
 
 ---
