@@ -35,7 +35,7 @@ All chain and ecosystem metrics below were sampled directly from public mainnet 
 | **Aug 2017** | `478,559` | Bitcoin Cash fork adds Emergency Difficulty Adjustment (**EDA**: -20% if 6 blocks take >12h), causing severe hashrate oscillation and rapid coin issuance bursts. |
 | **Nov 13, 2017** | `504,031` | BCH replaces EDA with **`CW-144` / EDAA** (144-block rolling chainwork-weighted retarget with median-of-3 timestamps). BSV inherits `CW-144` in the Nov 2018 split. |
 | **Feb 2020** | `620,538` | **Genesis** removes default block-size caps and restores original Bitcoin script capabilities. |
-| **Apr 7, 2026** | `943,816` | **Chronicle** (`bitcoin-sv v1.2.0`) restores remaining disabled opcodes, reinstates the Original Transaction Digest Algorithm (`CHRONICLE` `0x20` sighash), relaxes malleability rules for `tx version > 1`, and expands script number limits. |
+| **Apr 7, 2026** | `943,816` | **Chronicle** (`bitcoin-sv v1.2.0`) restores remaining disabled opcodes and original transaction digest rules. |
 | **~Apr 2028 (Proposed)** | `1,050,336` | **Apokatastasis:** Permanently restores the original 2,016-block DAA spec (with Day-0 anti-ambush and epoch-boundary timewarp guard) at the first retarget boundary after the 5th halving (`1,050,000`). |
 
 ---
@@ -64,17 +64,15 @@ Enforcing `header[h].nTime >= header[h - 1].nTime - 7200` on retarget boundaries
 
 ---
 
-## 4. Why Dynamic On-Chain Triggers Fail
+## 4. Activation Height Trade-Offs
 
-| Trigger Design | SPV-Safe (80-byte headers)? | Spoof-Proof? | Failure Mode |
-|---|---|---|---|
-| **`fees > subsidy` (average/sum window)** | **No** (headers lack fees/coinbase) | **No** (`net cost = 0 BSV`) | Miner pays a 10,000 BSV fee to their own coinbase in 1 private tx, tripping activation immediately. |
-| **`fees > subsidy` (median / majority window)** | **No** | **No** (`net cost = 0 BSV`) | Any >50% pool or rented external hash trips activation at zero fee cost right before launching a `4x`/`16x` stall attack. |
-| **`fees > subsidy` (100% of blocks)** | **No** | **Vetoable** | Any 1% miner vetoes activation forever by mining empty or low-fee blocks. |
-| **Static difficulty / chainwork threshold** | **Yes** (`nBits` is in header) | **No / Brittle** | Near-term target can be burst-triggered under `CW-144` by BTC hash; high target gets tripped by routine ASIC efficiency gains without changing BSV's `<1%` hash share. BSV headers cannot read BTC chainwork. |
-| **Fixed Height: Now (~6–12 mo rollout)** | **Yes** | **Yes** | Cleanest on paper, but takes full stall risk immediately while the subsidy is still `3.125 BSV`. |
-| **Fixed Height: Block `1,050,336` (~Apr 2028)** | **Yes** | **Yes** | **Recommended balance (Apokatastasis):** 16-month runway, halves subsidy (`1.5625 BSV`) 336 blocks prior, single fork shipped now; requires public commitment not to delay if fees lag. |
-| **Fixed Height: Block `1,260,000` (~Apr 2032)** | **Yes** | **Yes** | Exact LCM of halving (`6 × 210,000`) and epoch (`625 × 2,016`), but a 5.3-year countdown invites Ethereum-style delay forks. |
+A fixed block height keeps validation 80-byte header-only and deterministic with zero future forks:
+
+| Activation Height | Trade-Off |
+|---|---|
+| **Immediate (~6–12 mo rollout)** | Cleanest on paper, but takes full stall risk immediately while the subsidy is still `3.125 BSV`. |
+| **Block `1,050,336` (~Apr 2028)** | **Recommended (Apokatastasis):** ~16-month runway, halves subsidy (`1.5625 BSV`) 336 blocks prior, single fork shipped now; requires public commitment not to postpone if fees lag. |
+| **Block `1,260,000` (~Apr 2032)** | Exact LCM of halving (`6 × 210,000`) and epoch (`625 × 2,016`), but a 5.3-year countdown invites postponement forks. |
 
 ---
 
@@ -96,15 +94,15 @@ Enforcing `header[h].nTime >= header[h - 1].nTime - 7200` on retarget boundaries
 
 ### 5.2 Protocol, Software & Infrastructure Stakeholders
 
-- **BSV Association (`bsv-blockchain`):** Maintainers of **Teranode** (`v0.16.1`, actively developed Dec 2026), BRC standards (BRC-62 BEEF, BRC-100), `go-sdk`, `ts-stack`, `go-wallet-toolbox`, `bsv-desktop`, `bsv-browser`, `mandala`, `broadcaster`.
+- **BSV Association (`bsv-blockchain`):** Maintainers of **Teranode** (`v0.16.1`, Dec 2026), BRC-62/BRC-100 standards, `go-sdk`, `ts-stack`, and `go-wallet-toolbox`.
 - **Bitcoin SV Node Team (`bitcoin-sv/bitcoin-sv`):** Currently at `v1.2.3` (Oct 2026); delivered Genesis (2020) and Chronicle (Apr 2026).
-- **GorillaPool / `b-open-io`:** `1sat-stack`, `1sat-sdk`, `1sat.app`, ARC/indexer stack.
-- **TAAL Distributed Information Technologies:** Enterprise mining and transaction processing.
-- **Application, Wallet & Tooling Ecosystem:** WhatsOnChain, HandCash, Yours Wallet, sCrypt (`sCrypt-Inc`), exchanges, and custodians.
+- **GorillaPool / `b-open-io`:** `1sat-stack` and ARC infrastructure.
+- **TAAL:** Enterprise mining and transaction processing.
+- **Explorers, Wallets & Exchanges:** WhatsOnChain, SPV wallet maintainers, exchanges, and custodians.
 
 ---
 
 ## 6. Teranode & Software Maintenance Implications
 
 - **Teranode (`bsv-blockchain/teranode`, `services/blockchain/Difficulty.go`):** Currently computes `CW-144` (`DifficultyAdjustmentWindow = 144`) via `GetSuitableBlock` and 144-block ancestry walks on every block. Historical edge cases in `CW-144` header caching and integer arithmetic have already required dedicated regression tests (`Difficulty_squaring_bug_test.go`, `Difficulty_block910479_test.go`, `Difficulty_verify_650284_650285_650286_standalone_test.go`).
-- **Honest scope note:** Because full historical header sync from genesis still has to validate blocks `504,031`–`1,050,335`, legacy `CW-144` code cannot be deleted from full archival verifiers. Locking forward consensus to the original 2,016-block DAA spec still eliminates per-block `CW-144` recalculation on the live chain tip, simplifies block assembly and SPV header verification (`2,015/2,016` blocks become a single equality check on `nBits`), and puts Teranode into production on permanently fixed header rules.
+- **Archival compatibility:** Because full historical header sync from genesis still has to validate blocks `504,031`–`1,050,335`, legacy `CW-144` code cannot be deleted from full archival verifiers. Locking forward consensus to the original 2,016-block DAA spec still eliminates per-block `CW-144` recalculation on the live chain tip, simplifies block assembly and SPV header verification (`2,015/2,016` blocks become a single equality check on `nBits`), and puts Teranode into production on permanently fixed header rules.

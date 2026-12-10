@@ -136,15 +136,9 @@ function CheckEpochBoundaryTimestamp(header, pindexLast):
 
 ---
 
-## 4. Explicitly Out of Scope
+## 4. Scope Boundary
 
-To keep Apokatastasis minimal, auditable, and easy to agree on, unrelated legacy items are deliberately left untouched:
-
-- **`SIGHASH_FORKID` (`0x40`):** Kept mandatory for BTC/BCH/BSV replay protection (Chronicle already restored OTDA opt-in via `0x20`).
-- **Chronicle `tx version == 1` script rules:** Kept strict for legacy wallet safety (`version > 1` already has the restored rules).
-- **BIP 34 / 66 / 65 / 68 / 112 / 113 & pre-Genesis P2SH:** Kept for duplicate-txid prevention, strict DER safety, active locktime usage, and spendability of pre-Genesis UTXOs.
-- **64-byte transaction bans (Merkle leaf/node ambiguity):** Omitted; BRC-62 (BUMP) already prevents SPV tree-depth ambiguity at the proof layer without banning valid transaction sizes.
-- **Year-2106 `uint32` `nTime` rollover:** 80 years away and cannot widen the 80-byte block header.
+Apokatastasis modifies block-header difficulty (`nBits`) and epoch-boundary timestamp validation only. No secondary DAA, emergency retarget, or script, transaction, sighash, or block-size changes are included.
 
 ---
 

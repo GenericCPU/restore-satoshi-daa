@@ -17,7 +17,7 @@
 
 ## Summary
 
-With **Genesis (February 2020, block `620,538`)** and **Chronicle (April 7, 2026, block `943,816`)** now active on mainnet, Bitcoin SV has restored the original Bitcoin script and transaction protocol—retaining only mandatory `SIGHASH_FORKID` replay protection and narrow safety/compatibility rules like BIP 34/66 and `version == 1` malleability guards. One major proof-of-work and block-header divergence is still left: the **144-block rolling Difficulty Adjustment Algorithm (`CW-144` / EDAA)** inherited from Bitcoin Cash in November 2017.
+With **Genesis (2020)** and **Chronicle (April 2026)** now active on mainnet, Bitcoin SV has restored the original Bitcoin script and transaction protocol. One major proof-of-work and block-header divergence remains: the **144-block rolling Difficulty Adjustment Algorithm (`CW-144` / EDAA)** inherited from Bitcoin Cash in November 2017.
 
 This letter proposes **Apokatastasis**—one final, scheduled consensus upgrade targeting MainNet activation at **block `1,050,336` (~April 2028)**—to permanently restore **the original 2,016-block DAA specification** while the network is still small enough to update block-header validation cleanly.
 
@@ -50,20 +50,13 @@ BSV's entire thesis is that real businesses operating on unbounded blocks pay th
 
 ---
 
-## 3. Why Block `1,050,336` (~April 2028) Instead of a Dynamic Trigger
+## 3. Why Block `1,050,336` (~April 2028)
 
-The obvious question is: why not ship the hard fork now and have it activate automatically once `fees > block subsidy`, or once difficulty crosses some threshold? Both break down fast once you look at how miners can game them (see [`ANALYSIS.md`](./ANALYSIS.md) for the full breakdown):
+A **fixed block height** hard-coded once preserves pure 80-byte SPV, is deterministic across every node and wallet, and requires zero future forks. **Block `1,050,336` (`521 × 2,016`)** is the cleanest anchor:
 
-1. **`fees > subsidy` can be spoofed for free and breaks SPV:** Miners pay fees straight back to themselves in their own coinbase (`net cost = 0 BSV`). One private self-spend paying 10,000 BSV trips any average window in a single block; any >50% pool or briefly rented hash can trip a median window right before launching a stall attack; requiring 100% of blocks hands any 1% miner a permanent veto by mining empty blocks. Worse, 80-byte block headers contain no fee totals, which breaks header-only SPV.
-2. **Static difficulty thresholds are brittle:** External BTC hash can burst-trigger a near-term threshold under `CW-144`, while a high static threshold gets tripped by routine ASIC efficiency gains even if BSV is still `<1%` of global hash (and BSV headers cannot read BTC's chainwork).
-
-A **fixed block height** hard-coded once preserves pure 80-byte SPV, cannot be spoofed or vetoed, and requires zero future forks.
-
-**Block `1,050,336` (`521 × 2,016`)** is the cleanest anchor:
-
-- **~16 months of runway** (`71,083` blocks from height `979,253`)—enough time for proper engineering, TestNet dry runs, and rollout across `bitcoin-sv`, Teranode, pools, exchanges, and SPV SDKs, without punting five years out and losing credibility.
+- **~16 months of runway** (`71,083` blocks from height `979,253`)—enough time for engineering, TestNet dry runs, and rollout across `bitcoin-sv`, Teranode, pools, exchanges, and SPV SDKs, without punting five years out.
 - **Aligned with the 5th halving:** activates 336 blocks (~2.3 days) after block `1,050,000` cuts the block subsidy in half (`3.125 → 1.5625 BSV`).
-- **A real deadline:** gives Teranode production deployments and fee-generating businesses a firm, unmovable target date.
+- **A firm deadline:** gives Teranode deployments and fee-generating businesses a fixed, unmovable target.
 
 ---
 
@@ -75,23 +68,22 @@ Full consensus rules and pseudocode are in [`SPECIFICATION.md`](./SPECIFICATION.
 2. **Anti-ambush transition boundary (`h == 1,050,336`):** Because blocks `1,048,320`–`1,050,335` are still mined under `CW-144`, naively carrying over `header[1,050,335].nBits` would let an attacker burst `10x` hash for 24 hours right before activation and freeze that spiked target for 2,016 blocks. At `h == 1,050,336` only, the starting target is computed from the **total chainwork and clamped timespan across the full preceding 2,016-block window (`1,048,320`–`1,050,335`)**, using only 80-byte headers.
 3. **Original 2,016-block DAA spec (`h > 1,050,336`):** Target stays constant across every 2,016-block epoch and retargets at every `h % 2016 == 0` (`1,052,352`, `1,054,368`, …) using the original Bitcoin `CalculateNextWorkRequired` logic (`[0.25x, 4x]` clamp, `1,209,600`-second target timespan).
 4. **Epoch-boundary timewarp guard (`h >= 1,050,336`, `h % 2016 == 0`):** Restoring the raw 2,016-block DAA would re-open the classic 2009 timewarp bug (which `CW-144` blocked through overlapping windows). Requiring `header[h].nTime >= header[h - 1].nTime - 7200` on the first block of every retarget epoch closes timewarp completely. Because 7,200 seconds matches Bitcoin's existing 2-hour future-time tolerance, honest miners never hit false rejections and the original retarget math stays untouched.
-5. **No fallbacks and no scope creep:** No secondary DAA, no emergency retarget, no dynamic switches, and no unrelated script or transaction changes.
+5. **No fallbacks and no scope creep:** No secondary DAA, no emergency retarget, and no unrelated script or transaction changes.
 
 ---
 
-## 5. Transition Risks (No Illusions) and Safeguards
+## 5. Transition Risks and Safeguards
 
-Nothing about setting a block height makes transition risk vanish by itself:
+Setting a fixed activation height does not remove transition risk:
 
-- **The fee-volume gap is real:** Today's average block fees (`~0.0030 BSV`) need to grow roughly **500x** to match the post-halving `1.5625 BSV` subsidy. If fee volume is still lagging in April 2028, BSV will still be mostly subsidy-funded at activation and exposed to slow-block stretches if external hash bursts onto the chain.
-- **Multi-coin pools will switch away:** Profit-switching pools currently mining BSV (Mining-Dutch, Kryptex, Molepool, Hash-Hut) will naturally point elsewhere during high-difficulty epochs. Keeping blocks moving through rough epochs will come down to BSV-aligned miners (TAAL, GorillaPool, SA100, CUVVE, QDLink) and real fee-paying demand.
-- **51% attacks are a separate problem:** Neither `CW-144` nor the original 2,016-block DAA stops a majority-hashrate reorg. Only real economic value and hashrate close that risk.
+- **The fee-volume gap:** Average block fees (`~0.0030 BSV`) need to grow roughly **500x** to match the post-halving `1.5625 BSV` subsidy. If fee volume still lags in April 2028, BSV remains mostly subsidy-funded at activation and exposed to slow-block stretches after external hash bursts.
+- **Profit-switching pools will leave during spikes:** Multi-coin pools (Mining-Dutch, Kryptex, Molepool, Hash-Hut) will point elsewhere during high-difficulty epochs, leaving BSV-aligned miners (TAAL, GorillaPool, SA100, CUVVE, QDLink) and fee-paying demand to carry rough epochs.
 
-**Practical safeguards for the 2027–2028 runway:**
+**Safeguards:**
 
-- **Day-0 anti-ambush + 2-hour timewarp floor** (in consensus): eliminates the 24-hour activation trap and closes the classic timewarp exploit without altering the original retarget formula.
-- **Public no-delay pledge** (social): node teams and miners commit upfront not to fork to push `1,050,336` back—no Ethereum-style *difficulty bomb* delays.
-- **Fee-backed SLAs** (market layer): enterprise users and aligned pools can contractually backstop fee volume or standby hash to keep blocks clearing during temporary spikes—strictly through business agreements, never in consensus.
+- **Consensus guards:** The Day-0 anti-ambush rule eliminates the 24-hour activation trap, and the 2-hour boundary floor closes timewarp without altering the original retarget formula.
+- **No postponement forks:** Node teams and miners commit upfront not to fork to push `1,050,336` back.
+- **Fee-backed SLAs:** Enterprise users and aligned pools can contractually backstop fee volume or standby hash during temporary spikes—off-chain, never in consensus.
 
 ---
 
