@@ -89,11 +89,13 @@ Setting a fixed activation height does not remove transition risk:
 
 ## 6. What Happens Next
 
+**Ship the hard fork now; activate it later.** Apokatastasis puts the final consensus rule into node, pool, and SPV software now—while header updates are still practical—so activation triggers automatically at **block `1,050,336` (~April 2028)** with no further consensus changes ever needed.
+
 If you mine, maintain node software or SPV libraries, run an exchange, or build a business on BSV, here is the ask:
 
 1. **Review and challenge** [`SPECIFICATION.md`](./SPECIFICATION.md) and [`ANALYSIS.md`](./ANALYSIS.md)—especially the `1,050,336` activation height, the anti-ambush transition formula, and the epoch-boundary timewarp guard.
-2. **Ship one final consensus release ahead of block `1,050,336` (~April 2028):** finalize the spec, validate on TestNet, and ship MainNet support across `bitcoin-sv` (`src/pow.cpp`), `bsv-blockchain/teranode` (`services/blockchain/Difficulty.go`), BRC-62/BRC-100 SDKs, and mining pool stratum stacks before activation.
-3. **Finish the job once and for all:** **Genesis (2020) → Chronicle (2026) → Apokatastasis (`1,050,336`, ~April 2028)**—and never change consensus again.
+2. **Ship the final hard fork now:** finalize the spec, validate on TestNet, and release MainNet support with the `1,050,336` activation height baked into `bitcoin-sv` (`src/pow.cpp`), `bsv-blockchain/teranode` (`services/blockchain/Difficulty.go`), BRC-62/BRC-100 SDKs, and mining pool stratum stacks.
+3. **Let activation happen later on its own:** once the hard fork is shipped, consensus is frozen (**Genesis (2020) → Chronicle (2026) → Apokatastasis hard fork now, activating at `1,050,336` / ~April 2028**). Miners, exchanges, and businesses then have the full runway up to block `1,050,336` to upgrade to that release before the rule activates automatically—and consensus is never changed again.
 
 ---
 

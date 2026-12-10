@@ -154,6 +154,6 @@ Apokatastasis modifies block-header difficulty (`nBits`) and epoch-boundary time
 
 ---
 
-## 6. Activation Target
+## 6. Hard Fork & Activation Target
 
-**Apokatastasis** targets MainNet activation at **block `1,050,336` (~April 2028)**—the last scheduled consensus change. Public review, TestNet validation (including simulated pre-activation burst tests against Regime B and timewarp boundary rejection tests), and production rollout are left to each node, pool, and SDK team's own release schedule ahead of activation.
+**The hard fork ships now; activation happens later at block `1,050,336` (~April 2028).** Apokatastasis hard-codes the `1,050,336` activation rule into node, pool, and SPV software in one final consensus release now so no future hard fork is required. After public review and TestNet validation (including simulated pre-activation burst tests against Regime B and timewarp boundary rejection tests), each node, pool, and SDK team rolls out that release ahead of block `1,050,336`, and the 2,016-block DAA activates automatically on-chain when block `1,050,336` arrives.
