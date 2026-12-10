@@ -15,7 +15,7 @@
 
 ## Summary
 
-With **Genesis (February 2020, block `620,538`)** and **Chronicle (April 7, 2026, block `943,816`)** now active on mainnet, Bitcoin SV has restored nearly the entire original Bitcoin script and transaction protocol. One major non-Satoshi consensus divergence remains: the **144-block rolling Difficulty Adjustment Algorithm (`CW-144` / EDAA)** inherited from Bitcoin Cash in November 2017.
+With **Genesis (February 2020, block `620,538`)** and **Chronicle (April 7, 2026, block `943,816`)** now active on mainnet, Bitcoin SV has restored the original Bitcoin script and transaction protocol (retaining only mandatory `SIGHASH_FORKID` replay protection and narrow safety/compatibility rules such as BIP 34/66 and `version == 1` malleability guards). One major proof-of-work and block-header divergence remains: the **144-block rolling Difficulty Adjustment Algorithm (`CW-144` / EDAA)** inherited from Bitcoin Cash in November 2017.
 
 This letter proposes **one final, scheduled consensus upgrade—deployed in 2027, activating at block `1,050,336` (~April 2028)**—to permanently restore Satoshi Nakamoto's original **2,016-block difficulty adjustment rule**, completing protocol restoration while the network is still small enough to update block-header validation cleanly.
 
@@ -72,7 +72,8 @@ Full consensus rules and pseudocode are documented in [`SPECIFICATION.md`](./SPE
 1. **Historical validation (`504,031 <= h <= 1,050,335`):** Unchanged (`CW-144`). Nodes and SPV verifiers continue validating historical headers deterministically.
 2. **Anti-ambush transition boundary (`h == 1,050,336`):** Because blocks `1,048,320`–`1,050,335` are still mined under `CW-144`, naively inheriting `header[1,050,335].nBits` would let an attacker spike difficulty `10x` with a 24-hour burst right before activation and freeze that target for 2,016 blocks. At `h == 1,050,336` only, the initial target is computed from the **aggregate chainwork and clamped timespan across the full preceding 2,016-block window (`1,048,320`–`1,050,335`)**, using only 80-byte headers.
 3. **Permanent Satoshi rule (`h > 1,050,336`):** Target remains constant across every 2,016-block epoch and retargets at every `h % 2016 == 0` (`1,052,352`, `1,054,368`, …) using Satoshi's original Bitcoin `CalculateNextWorkRequired` rule (`[0.25x, 4x]` clamp, `1,209,600`-second target timespan).
-4. **No fallback or override:** No secondary DAA, no emergency retarget, and no dynamic switches.
+4. **Epoch-boundary timewarp guard (`h >= 1,050,336`, `h % 2016 == 0`):** Because restoring the 2,016-block DAA would otherwise re-open Satoshi's classic timewarp bug (which `CW-144` prevented via overlapping windows), the first block of every retarget epoch must satisfy `header[h].nTime >= header[h - 1].nTime - 7200`. Matching Bitcoin's existing 2-hour future-time tolerance guarantees zero false positives for honest miners while keeping Satoshi's retarget math completely untouched.
+5. **No fallback or override—and no unrelated scope:** No secondary DAA, no emergency retarget, no dynamic switches, and no unrelated script/transaction changes.
 
 ---
 
@@ -86,7 +87,7 @@ This proposal does not pretend transition risk disappears automatically by April
 
 **Practical mitigations during the 2027–2028 runway (all outside consensus):**
 
-- **Anti-ambush initialization at `1,050,336`** closes the 24-hour Day-0 difficulty trap.
+- **Anti-ambush initialization at `1,050,336`** closes the 24-hour Day-0 difficulty trap, and the **2-hour epoch-boundary timestamp floor** closes the classic timewarp exploit without altering Satoshi's retarget math.
 - **Public No-Delay Pledge:** Node teams and miners commit upfront not to fork to postpone `1,050,336`, avoiding Ethereum-style *difficulty bomb* credibility erosion.
 - **Fee-backed SLA agreements:** Enterprise users and aligned pools can contractually commit fee volume or standby hash to keep blocks clearing during temporary difficulty spikes—strictly at the market layer, never in consensus.
 

@@ -56,6 +56,11 @@ As analyzed in [`case-against-switching-daa`](https://github.com/GenericCPU/case
 
 **Candid gap today:** At `0.0030 BSV`/block average fees today, fee volume must grow roughly **500x** to equal the `1.5625 BSV` post-2028 subsidy (or ~`1,000x` to equal today's `3.125 BSV` subsidy). This proposal does not assume that gap closes effortlessly; rather, it locks the final header rule while header changes are still feasible and uses the 16-month runway as an explicit deadline for fee-generating adoption.
 
+### 3.3 Closing the Timewarp Vector on a Minority Chain
+Because `CW-144` used continuous overlapping 144-block windows with median-of-3 timestamp selection, BSV has been immune to Satoshi's classic 2,016-block **timewarp bug** since November 2017. Restoring the raw 2,016-block rule without a boundary guard would re-open it: because epoch `k` spans `[2016k, 2016k + 2015]`, the transition `2016k - 1 → 2016k` goes unmeasured, letting a 51% miner push each epoch's final block forward and reset the next epoch's first block back to `MTP + 1` until difficulty collapses to `1` (`POW_LIMIT`).
+
+Enforcing `header[h].nTime >= header[h - 1].nTime - 7200` on retarget boundaries (`h >= 1,050,336`, `h % 2016 == 0`) caps timestamp rollback to 2 hours per 14-day epoch (`<0.6%` of `POW_TARGET_TIMESPAN`), making difficulty-collapse timewarp impossible while matching Bitcoin's existing `MAX_FUTURE_BLOCK_TIME` tolerance so honest miners never trigger false rejections.
+
 ---
 
 ## 4. Why Dynamic On-Chain Triggers Fail
