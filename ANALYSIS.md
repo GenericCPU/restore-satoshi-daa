@@ -36,7 +36,7 @@ All chain and ecosystem metrics below were sampled directly from public mainnet 
 | **Nov 13, 2017** | `504,031` | BCH replaces EDA with **`CW-144` / EDAA** (144-block rolling chainwork-weighted retarget with median-of-3 timestamps). BSV inherits `CW-144` in the Nov 2018 split. |
 | **Feb 2020** | `620,538` | **Genesis** removes default block-size caps and restores original Bitcoin script capabilities. |
 | **Apr 7, 2026** | `943,816` | **Chronicle** (`bitcoin-sv v1.2.0`) restores remaining disabled opcodes and original transaction digest rules. |
-| **~Apr 2028 (Proposed)** | `1,050,336` | **Apokatastasis:** Permanently restores the original 2,016-block DAA spec (with Day-0 anti-ambush and epoch-boundary timewarp guard) at the first retarget boundary after the 5th halving (`1,050,000`). |
+| **~Apr 2028 (Proposed)** | `1,050,336` | **Apokatastasis:** Permanently restores the original 2,016-block DAA spec (with a one-block Day-0 `CW-144` unwind at `1,050,336` and zero new permanent consensus rules) at the first retarget boundary after the 5th halving (`1,050,000`). |
 
 ---
 
@@ -57,10 +57,12 @@ As laid out in [`case-against-switching-daa`](https://github.com/GenericCPU/case
 
 **The real gap today:** At `0.0030 BSV`/block average fees today, fee volume has to grow roughly **500x** to match the `1.5625 BSV` post-2028 subsidy (or ~`1,000x` to match today's `3.125 BSV` subsidy). Apokatastasis does not pretend that gap closes automatically—it locks the final header rule while header updates are still practical and sets a hard 16-month deadline for fee-generating adoption.
 
-### 3.3 Closing the Timewarp Vector on a Minority Chain
-Because `CW-144` used continuous overlapping 144-block windows with median-of-3 timestamp selection, BSV has been immune to the classic 2009 **timewarp bug** since November 2017. Restoring the raw 2,016-block DAA spec without a boundary guard would re-open it: because epoch `k` spans `[2016k, 2016k + 2015]`, the step `2016k - 1 → 2016k` goes unmeasured, letting a 51% miner push each epoch's final block forward and reset the next epoch's first block back to `MTP + 1` until difficulty collapses to `1` (`POW_LIMIT`).
+### 3.3 Why No New Permanent Timestamp Rule Is Added (Timewarp)
+Restoring Bitcoin 0.1's raw 2,016-block retarget (`[2016k, 2016k + 2015]`) intentionally leaves the classic 2009 `2016k - 1 → 2016k` off-by-one untouched instead of adding a new boundary timestamp rule:
 
-Enforcing `header[h].nTime >= header[h - 1].nTime - 7200` on retarget boundaries (`h >= 1,050,336`, `h % 2016 == 0`) caps timestamp rollback to 2 hours per 14-day epoch (`<0.6%` of `POW_TARGET_TIMESPAN`), making difficulty-collapse timewarp impossible while matching Bitcoin's existing `MAX_FUTURE_BLOCK_TIME` tolerance so honest miners never hit false rejections.
+- **Timewarp is a >50% dishonest-majority attack:** A minority miner cannot pull it off—honest blocks continually advance median-time-past (`MTP`) and break the rollback. Any attacker holding >50% hashrate across multiple epochs can already double-spend, censor transactions, mine empty blocks, or reorg honest miners regardless of a timestamp floor.
+- **Loud and self-defeating:** Artificially jumping timestamps forward on block `2016k - 1` and snapping them back on `2016k` to crash difficulty to `1` is trivially visible on-chain, allowing exchanges and honest miners to halt deposits and reject the malformed chain by policy.
+- **Pure Bitcoin 0.1 forever:** Bitcoin 0.1 has run without a boundary timestamp patch since 2009. Leaving timestamp validation untouched keeps every block `h > 1,050,336` 100% pure Bitcoin 0.1 with zero new SPV header rules.
 
 ---
 
@@ -71,7 +73,7 @@ A fixed block height keeps validation 80-byte header-only and deterministic with
 | Activation Height | Trade-Off |
 |---|---|
 | **Immediate (~6–12 mo rollout)** | Cleanest on paper, but takes full stall risk immediately while the subsidy is still `3.125 BSV`. |
-| **Block `1,050,336` (~Apr 2028)** | **Recommended (Apokatastasis):** ~16-month runway, halves subsidy (`1.5625 BSV`) 336 blocks prior, single fork shipped now; requires public commitment not to postpone if fees lag. |
+| **Block `1,050,336` (~Apr 2028)** | **Recommended (Apokatastasis):** ~16-month runway, halves subsidy (`1.5625 BSV`) 336 blocks prior, single restoration release shipped now; requires public commitment not to postpone if fees lag. |
 | **Block `1,260,000` (~Apr 2032)** | Exact LCM of halving (`6 × 210,000`) and epoch (`625 × 2,016`), but a 5.3-year countdown invites postponement forks. |
 
 ---
@@ -105,4 +107,4 @@ A fixed block height keeps validation 80-byte header-only and deterministic with
 ## 6. Teranode & Software Maintenance Implications
 
 - **Teranode (`bsv-blockchain/teranode`, `services/blockchain/Difficulty.go`):** Currently computes `CW-144` (`DifficultyAdjustmentWindow = 144`) via `GetSuitableBlock` and 144-block ancestry walks on every block. Historical edge cases in `CW-144` header caching and integer arithmetic have already required dedicated regression tests (`Difficulty_squaring_bug_test.go`, `Difficulty_block910479_test.go`, `Difficulty_verify_650284_650285_650286_standalone_test.go`).
-- **Archival compatibility:** Because full historical header sync from genesis still has to validate blocks `504,031`–`1,050,335`, legacy `CW-144` code cannot be deleted from full archival verifiers. Shipping the hard fork now—with activation locked at block `1,050,336` (~April 2028)—puts Teranode into production on permanently fixed header rules today; once the rule activates later at `1,050,336`, it eliminates per-block `CW-144` recalculation on the live chain tip and simplifies block assembly and SPV header verification (`2,015/2,016` blocks become a single equality check on `nBits`).
+- **Archival compatibility:** Because full historical header sync from genesis still has to validate blocks `504,031`–`1,050,335`, legacy `CW-144` code cannot be deleted from full archival verifiers. Shipping the protocol restoration now—with activation locked at block `1,050,336` (~April 2028)—puts Teranode into production on permanently fixed header rules today; once the rule activates later at `1,050,336`, it eliminates per-block `CW-144` recalculation on the live chain tip and simplifies block assembly and SPV header verification (`2,015/2,016` blocks become a single equality check on `nBits`).

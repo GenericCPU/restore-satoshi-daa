@@ -17,10 +17,9 @@
 | `DIFFICULTY_ADJUSTMENT_INTERVAL` | `2,016` | Original Bitcoin retarget epoch length |
 | `POW_TARGET_TIMESPAN` | `1,209,600` | 14 days in seconds (`2016 × 600`) |
 | `POW_TARGET_SPACING` | `600` | 10 minutes in seconds |
-| `TIMEWARP_GRACE_PERIOD` | `7,200` | 2 hours in seconds (matches `MAX_FUTURE_BLOCK_TIME`) |
 | `POW_LIMIT` | `0x00000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffff` | Compact `0x1d00ffff` |
 
-TestNet activation height SHOULD be set to an exact `2,016`-block boundary well ahead of MainNet activation so `bitcoin-sv`, Teranode, pools, and SPV libraries exercise the transition block, multiple retarget boundaries, and timewarp rejection end-to-end. Non-MainNet special chain parameters (`fPowNoRetargeting` on RegTest and min-difficulty fallback flags on TestNet) retain their existing behavior unless explicitly testing activation.
+TestNet activation height SHOULD be set to an exact `2,016`-block boundary well ahead of MainNet activation so `bitcoin-sv`, Teranode, pools, and SPV libraries exercise the transition block and multiple retarget boundaries end-to-end. Non-MainNet special chain parameters (`fPowNoRetargeting` on RegTest and min-difficulty fallback flags on TestNet) retain their existing behavior unless explicitly testing activation.
 
 ---
 
@@ -71,6 +70,7 @@ function GetTransitionWorkRequired(pindexLast):
 ```
 
 **Properties of Regime B:**
+- **Runs once, then gone forever:** Executes strictly on block `1,050,336` to unwind BCH's `CW-144` cleanly; for every block `h > 1,050,336`, pure Bitcoin 0.1 rules apply forever.
 - **Header-only:** Depends strictly on 80-byte headers `1,048,318`–`1,050,335`.
 - **Ambush-resistant:** A 24-hour burst before `1,050,336` gets averaged across the full 14-day chainwork window, matching the resistance of an established 2,016-block epoch.
 - **No off-by-one distortion:** Because `work` sums `N` blocks and `actualTimespan` spans those same `N` intervals, `N` cancels cleanly.
@@ -105,40 +105,21 @@ function GetOriginalDaaWorkRequired(pindexLast):
     return CompactBits(target)
 ```
 
-*(Note: Keeping the classic 2,015-interval span `pindexLast.nHeight - 2015` keeps `CalculateNextWorkRequired` byte-for-byte identical to Bitcoin 0.1 and pre-`504,031` BSV/BTC validation code. The classic 2009 timewarp bug caused by the unmeasured `2016k - 1 → 2016k` step is closed cleanly by Section 2.1 below without altering the original retarget math.)*
-
-### 2.1 Epoch-Boundary Timewarp Guard (`h >= 1,050,336` and `h % 2016 == 0`)
-Under `CW-144`, timewarp attacks were blocked by continuous overlapping windows and median-of-3 timestamp selection. Restoring the raw 2,016-block DAA spec without a boundary check would re-open the classic 2009 timewarp vulnerability: a 51% attacker could hold normal block timestamps at `MTP + 1`, push each epoch's final block (`h % 2016 == 2015`) forward, and drop the next epoch's first block (`h % 2016 == 0`) back to `MTP + 1`—walking difficulty down to `POW_LIMIT` (`1`) and draining remaining subsidies.
-
-To close this vector cleanly with minimal surface area and zero impact on honest miners, enforce one header-only consensus check on the first block of every retarget epoch starting at activation (including block `1,050,336` itself):
-
-```text
-function CheckEpochBoundaryTimestamp(header, pindexLast):
-    h = pindexLast.nHeight + 1
-    if h >= APOKATASTASIS_ACTIVATION_HEIGHT and (h % DIFFICULTY_ADJUSTMENT_INTERVAL) == 0:
-        if int64(header.nTime) < int64(pindexLast.nTime) - TIMEWARP_GRACE_PERIOD:
-            return REJECT("time-too-old-boundary")
-    return ACCEPT
-```
-
-**Properties of the Timewarp Guard:**
-- **Zero false positives for honest miners:** `TIMEWARP_GRACE_PERIOD = 7,200` seconds (2 hours) matches Bitcoin's existing `MAX_FUTURE_BLOCK_TIME` rule. Even if `pindexLast` (`2016k - 1`) carried the maximum legal `+2h` future clock drift, an honest miner running accurate UTC time still satisfies `header.nTime >= pindexLast.nTime - 7200`.
-- **Eliminates multi-epoch timewarp:** An attacker can no longer reset timestamps back to `MTP + 1` across retarget boundaries. Maximum timestamp slack per 14-day epoch is capped at 2 hours (`<0.6%` of `POW_TARGET_TIMESPAN`).
-- **Header-only and minimal:** Requires only `header.nTime` and `pindexLast.nTime` on 1 out of every 2,016 blocks, leaving `CalculateNextWorkRequired` completely unchanged.
+*(Note: Keeping the classic 2,015-interval span `pindexLast.nHeight - 2015` keeps `CalculateNextWorkRequired` and block-header timestamp validation byte-for-byte identical to Bitcoin 0.1 and pre-`504,031` BSV/BTC validation code. No new permanent consensus or timestamp rules are added; see [`ANALYSIS.md`](./ANALYSIS.md) Section 3.3.)*
 
 ---
 
 ## 3. SPV & BRC-62 (BEEF) Validation Impact
 
-- **Zero protocol bloat:** Block headers stay 80 bytes. No coinbase transactions, fee commitments, or Merkle proofs are needed to validate `nBits` or the epoch-boundary timestamp floor.
-- **Faster forward verification:** For `h > 1,050,336`, SPV clients check a single equality (`header[h].nBits == header[h-1].nBits`) on 2,015 out of every 2,016 blocks—removing per-block 144-header ancestry walks and median-of-3 sorts on the active chain tip. On each retarget boundary (`h % 2016 == 0`), clients add one `header[h].nTime >= header[h-1].nTime - 7200` check.
+- **Zero protocol bloat:** Block headers stay 80 bytes. No coinbase transactions, fee commitments, Merkle proofs, or new timestamp rules are needed to validate `nBits`.
+- **Faster forward verification:** For `h > 1,050,336`, SPV clients check a single equality (`header[h].nBits == header[h-1].nBits`) on 2,015 out of every 2,016 blocks—removing per-block 144-header ancestry walks and median-of-3 sorts on the active chain tip, with zero new timestamp checks.
 - **Historical headers (`504,031`–`1,050,335`):** Full header-chain verifiers syncing from genesis keep `CW-144` logic for blocks `504,031`–`1,050,335` (or verify from a post-`1,050,336` checkpoint).
 
 ---
 
 ## 4. Scope Boundary
 
-Apokatastasis modifies block-header difficulty (`nBits`) and epoch-boundary timestamp validation only. No secondary DAA, emergency retarget, or script, transaction, sighash, or block-size changes are included.
+Apokatastasis modifies block-header difficulty (`nBits`) only. No new timestamp rules, secondary DAA, emergency retarget, or script, transaction, sighash, or block-size changes are included.
 
 ---
 
@@ -146,14 +127,14 @@ Apokatastasis modifies block-header difficulty (`nBits`) and epoch-boundary time
 
 | Component | Relevant Code / Scope | Action Required |
 |---|---|---|
-| **Bitcoin SV Node** (`bitcoin-sv/bitcoin-sv`) | `src/pow.cpp` (`GetNextWorkRequired`), `src/validation.cpp` (`ContextualCheckBlockHeader`), `src/chainparams.cpp` | Add `apokatastasisActivationHeight = 1,050,336`, Regime B transition helper, Regime C dispatch, and `TIMEWARP_GRACE_PERIOD` boundary check; unit + functional tests covering `1,050,335 → 1,050,336 → 1,052,352` and timewarp rejection |
-| **Teranode** (`bsv-blockchain/teranode`) | `services/blockchain/Difficulty.go`, header validation, `services/blockassembly` | Gate `DifficultyAdjustmentWindow = 144` to `< 1,050,336`, add Regime B & C calculation, boundary timestamp check, and regression tests mirroring `Difficulty_mainnet_test.go` |
-| **SPV / BRC-100 SDKs** | `bsv-blockchain/go-sdk`, `ts-stack`, `go-wallet-toolbox`, `bsv-desktop`, `1sat-stack` | Update header-chain `nBits` and epoch-boundary timestamp validators to switch at `1,050,336` |
+| **Bitcoin SV Node** (`bitcoin-sv/bitcoin-sv`) | `src/pow.cpp` (`GetNextWorkRequired`), `src/chainparams.cpp` | Add `apokatastasisActivationHeight = 1,050,336`, Regime B transition helper, and Regime C dispatch; unit + functional tests covering `1,050,335 → 1,050,336 → 1,052,352` |
+| **Teranode** (`bsv-blockchain/teranode`) | `services/blockchain/Difficulty.go`, `services/blockassembly` | Gate `DifficultyAdjustmentWindow = 144` to `< 1,050,336`, add Regime B & C calculation, and regression tests mirroring `Difficulty_mainnet_test.go` |
+| **SPV / BRC-100 SDKs** | `bsv-blockchain/go-sdk`, `ts-stack`, `go-wallet-toolbox`, `bsv-desktop`, `1sat-stack` | Update header-chain `nBits` validators to switch at `1,050,336` (zero new timestamp rules) |
 | **Mining Pools & Stratum** | TAAL, GorillaPool, SA100, CUVVE, QDLink, Mining-Dutch, Kryptex, Molepool, Hash-Hut | Upgrade node backends and verify `getblocktemplate` / block assembly across TestNet activation |
 | **Explorers & Exchanges** | WhatsOnChain, exchanges, custodians | Upgrade full nodes ahead of block `1,050,336` (~April 2028); update difficulty-retarget displays |
 
 ---
 
-## 6. Hard Fork & Activation Target
+## 6. Protocol Restoration & Activation Target
 
-**The hard fork ships now; activation happens later at block `1,050,336` (~April 2028).** Apokatastasis hard-codes the `1,050,336` activation rule into node, pool, and SPV software in one final consensus release now so no future hard fork is required. After public review and TestNet validation (including simulated pre-activation burst tests against Regime B and timewarp boundary rejection tests), each node, pool, and SDK team rolls out that release ahead of block `1,050,336`, and the 2,016-block DAA activates automatically on-chain when block `1,050,336` arrives.
+**The protocol restoration ships now; activation happens later at block `1,050,336` (~April 2028).** Apokatastasis removes the 2017 BCH `CW-144` deviation and hard-codes the `1,050,336` activation rule into node, pool, and SPV software in one final consensus release now so no future protocol change is required. After public review and TestNet validation (including simulated pre-activation burst tests against Regime B), each node, pool, and SDK team rolls out that release ahead of block `1,050,336`, and Bitcoin 0.1's 2,016-block DAA activates automatically on-chain when block `1,050,336` arrives.
